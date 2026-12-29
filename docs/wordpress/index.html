@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — Diagnóstico y arreglo de WordPress en 24 h</title>
+<style>
+  :root{--fg:#1b1f24;--muted:#5b6470;--line:#e3e6ea;--bg:#f6f7f9;--card:#fff;--accent:#2f6feb;--bad:#b42318;--ok:#1a7f37}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:24px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:15px;margin:0 0 10px}
+  p.muted{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  pre{font-size:12px;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:12px;overflow:auto;line-height:1.45}
+  pre .ok{color:#4ade80} pre .warn{color:#fbbf24} pre .err{color:#f87171} pre .dim{color:#94a3b8}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:7px 8px;border-bottom:1px solid #eef0f3;text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600}
+  .hallazgo{border-left:3px solid var(--bad);background:#fef3f2;padding:8px 12px;border-radius:0 6px 6px 0;margin:8px 0;font-size:14px}
+  .hallazgo.fixed{border-left-color:var(--ok);background:#ecfdf3}
+  ol{font-size:14px;margin:6px 0 0;padding-left:20px}
+  footer{color:var(--muted);font-size:12px;margin-top:18px}
+  a{color:var(--accent)} code{background:#eef1f5;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>WordPress en 24 h: diagnóstico → causa → arreglo</h1>
+  <p class="muted">Ejemplo real de un servicio de arreglo: el sitio en «error crítico». Así se ve la salida del diagnóstico (WP-CLI, solo lectura) y cómo se cierra en una causa concreta.</p>
+
+  <div class="card">
+    <h2>1 · Salida de <code>diagnostico-wp.sh</code> (solo lectura, datos simulados)</h2>
+<pre><span class="dim">== WordPress (core) ==</span>
+6.7.1
+
+<span class="dim">== Checksums (archivos del core alterados = posible hackeo) ==</span>
+<span class="ok">Success: WordPress installation verifies against checksums.</span>
+
+<span class="dim">== Plugins activos ==</span>
+name                     version  update
+woocommerce              9.4.2
+woocommerce-extra        2.1.0    <span class="err">available: 2.1.4</span>
+seo-pack                 3.2.1
+contact-form-7           5.9.1
+
+<span class="dim">== Administradores ==</span>
+ID  user_login  user_email
+1   admin       admin@ejemplo.co
+2   soporte     soporte@ejemplo.co   <span class="warn">← revisar: ¿lo creó el cliente?</span>
+
+<span class="dim">== PHP y WP_DEBUG ==</span>
+PHP 8.3.0 | memory_limit 256M | WP_DEBUG=false | WP_DEBUG_LOG=false
+
+<span class="dim">== Últimas líneas de debug.log ==</span>
+[28-Dec-2026 03:14:22 UTC] <span class="err">PHP Fatal error:  Uncaught Error: Call to undefined function wc_extra_v3_init() in /var/www/html/wp-content/plugins/woocommerce-extra/includes/init.php:88</span>
+[28-Dec-2026 03:14:22 UTC] <span class="dim">Stack trace: #0 {main}</span>
+</pre>
+  </div>
+
+  <div class="card">
+    <h2>2 · Hallazgos</h2>
+    <div class="hallazgo"><b>Fatal error</b> en <code>woocommerce-extra</code> v2.1.0: llama una función que ya no existe en WooCommerce 9.4 → pantalla blanca / «error crítico».</div>
+    <div class="hallazgo"><b>Admin desconocido</b> («soporte»): se confirma con el cliente si lo creó él.</div>
+    <div class="hallazgo fixed">✔ <b>Arreglo:</b> backup → renombrar carpeta del plugin → sitio vuelve → bajar a la versión compatible / actualizar → verificar home, login y checkout.</div>
+    <div class="hallazgo fixed">✔ <b>Extra:</b> mu-plugin de registro de errores (guarda fatales en log, no los muestra al visitante) y aviso de 2 plugins por actualizar.</div>
+  </div>
+
+  <div class="card">
+    <h2>3 · Tabla rápida: síntoma → causa probable → acción</h2>
+    <table>
+      <thead><tr><th>Síntoma</th><th>Causa probable</th><th>Acción</th></tr></thead>
+      <tbody>
+        <tr><td>«Error al establecer conexión con la base de datos»</td><td>credenciales / MySQL / corrupción</td><td>revisar wp-config y probar conexión; <code>wp db check</code></td></tr>
+        <tr><td>Pantalla blanca / «critical error»</td><td>fatal error de PHP (plugin o tema)</td><td>leer debug.log; renombrar la carpeta del plugin sospechoso</td></tr>
+        <tr><td>Fatal error tras actualizar</td><td>plugin/tema incompatible</td><td>desactivar y/o bajar versión</td></tr>
+        <tr><td>Redirecciones raras</td><td>.htaccess alterado o plugin de redirección</td><td>revisar .htaccess y plugins activos</td></tr>
+        <tr><td>No carga / timeout</td><td>memoria, versión de PHP, SSL</td><td>subir memory_limit, PHP 8.1+, revisar certificado</td></tr>
+        <tr><td>Usuarios extraños, links raros</td><td>hackeo</td><td>cuarentena, rotar contraseñas y salts, revisar admins y .htaccess</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>4 · Qué incluye el servicio (USD 35–180 · respuesta en 24 h)</h2>
+    <ol>
+      <li>Backup (archivos + base) <b>antes</b> de tocar nada.</li>
+      <li>Diagnóstico con logs y WP-CLI, causa raíz escrita.</li>
+      <li>Arreglo mínimo y verificación con el cliente.</li>
+      <li>Informe de 5 líneas: qué pasó, qué se hizo, cómo evitarlo.</li>
+      <li>Opcional: endurecimiento básico y plan de mantenimiento.</li>
+    </ol>
+  </div>
+
+  <footer>Demo de la casa · el script real es <code>assets/diagnostico-wp.sh</code> (probado con wp-cli simulado) + mu-plugin con <code>php -l</code> OK.
+  No se ejecutó aún contra un WordPress real. · <a href="../">todas las demos</a></footer>
+</div>
+</body>
+</html>

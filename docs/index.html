@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demos — servicios de la casa</title>
+<style>
+  :root{--fg:#1b1f24;--muted:#5b6470;--line:#e3e6ea;--bg:#f6f7f9;--card:#fff;--accent:#2f6feb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:28px}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 6px}
+  p.muted{color:var(--muted);font-size:14px;margin:0 0 20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+  a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-decoration:none;color:inherit}
+  a.card:hover{border-color:var(--accent)}
+  a.card h2{font-size:16px;margin:0 0 6px}
+  a.card p{font-size:13px;color:var(--muted);margin:0}
+  .tag{display:inline-block;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:2px 9px;margin-bottom:8px}
+  footer{color:var(--muted);font-size:12px;margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Demos de los servicios</h1>
+  <p class="muted">Páginas autocontenidas (sin instalar nada, sin recursos externos). Cada una hace lo mismo que la plantilla de código del servicio.</p>
+  <div class="grid">
+    <a class="card" href="automatizacion/">
+      <span class="tag">#2 Automatización</span>
+      <h2>Automatización de un proceso</h2>
+      <p>Pedidos CSV → validación → totales; filas malas a errores; correr otra vez no duplica (idempotencia).</p>
+    </a>
+    <a class="card" href="dashboard/">
+      <span class="tag">#3 Dashboard</span>
+      <h2>Dashboard a medida</h2>
+      <p>KPIs, barras por vendedor y tabla, generados con Decimal por el script de la plantilla.</p>
+    </a>
+    <a class="card" href="rag/">
+      <span class="tag">#4 IA en SaaS (RAG)</span>
+      <h2>Asistente con fuentes</h2>
+      <p>Pregunta a una base de conocimiento chica: responde con citas o dice «no encontré» (sin inventar).</p>
+    </a>
+    <a class="card" href="saas/">
+      <span class="tag">#6 SaaS con IA</span>
+      <h2>SaaS: cuenta, plan y cuota</h2>
+      <p>Registro, sesión y cuota de IA que se valida en el servidor; al agotarse, 429.</p>
+    </a>
+    <a class="card" href="wordpress/">
+      <span class="tag">#5 WordPress 24 h</span>
+      <h2>Diagnóstico de WordPress</h2>
+      <p>Salida del diagnóstico con WP-CLI, causa raíz y arreglo; tabla síntoma → causa → acción.</p>
+    </a>
+    <a class="card" href="https://luiscolorado-tech.github.io/demo-agente-despachos/">
+      <span class="tag">#1 Agente WhatsApp</span>
+      <h2>Agente de IA para despachos</h2>
+      <p>Demo del agente que contesta consultas y agenda citas (servicio de bot de WhatsApp).</p>
+    </a>
+  </div>
+  <footer>Demos de la casa · datos de ejemplo · ninguna pide datos personales · sin cookies.</footer>
+</div>
+</body>
+</html>

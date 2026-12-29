@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — Automatización de un proceso repetitivo</title>
+<style>
+  :root{--fg:#1b1f24;--muted:#5b6470;--line:#e3e6ea;--bg:#f6f7f9;--card:#fff;--accent:#2f6feb;--ok:#1a7f37;--bad:#b42318}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:24px}
+  .wrap{max-width:880px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:15px;margin:22px 0 8px}
+  p.muted{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:7px 8px;border-bottom:1px solid #eef0f3;text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .estado-ok{color:var(--ok);font-weight:600}
+  .estado-error{color:var(--bad);font-weight:600}
+  .estado-pend{color:var(--muted)}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:120px;background:#fff}
+  .kpi b{display:block;font-size:20px;margin-top:3px}
+  button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  button.sec{background:#fff;color:var(--accent)}
+  button:disabled{opacity:.5;cursor:default}
+  pre{font-size:12px;background:#0f172a;color:#e2e8f0;border-radius:8px;padding:12px;overflow:auto}
+  footer{color:var(--muted);font-size:12px;margin-top:18px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Automatización de un proceso repetitivo</h1>
+  <p class="muted">Del CSV de pedidos a la tabla de resultados, sin errores que tumben el lote y sin duplicar si se corre dos veces. Demo sin instalar nada: pulsa y mira.</p>
+
+  <div class="card">
+    <h2>1 · Entrada — <code>pedidos.csv</code></h2>
+    <table id="entrada">
+      <thead><tr><th>pedido</th><th>cliente</th><th>cantidad</th><th>precio</th><th>estado</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>2 · Ejecutar</h2>
+    <button id="btnEjecutar">▶ Ejecutar proceso</button>
+    <button id="btnRepetir" class="sec" disabled>↻ Correr otra vez (idempotencia)</button>
+    <div class="kpis" id="kpis" aria-live="polite"></div>
+    <pre id="log" hidden></pre>
+  </div>
+
+  <footer>
+    Motor: <code>assets/automatizacion-minima</code> (Python 3.12, sin dependencias; 9 pruebas).
+    Re-ejecutar no duplica: las filas ya procesadas quedan en un registro (ledger). ·
+    <a href="../">todas las demos</a>
+  </footer>
+</div>
+
+<script>
+const FILAS = [
+  {pedido:"P-1001", cliente:"Panadería La 80", cantidad:3, precio:2500},
+  {pedido:"P-1002", cliente:"Distribuidora Ñandú", cantidad:10, precio:1234.50},
+  {pedido:"P-1003", cliente:"Cliente Nuevo", cantidad:1, precio:500},
+  {pedido:"P-1004", cliente:"Mal dato", cantidad:"abc", precio:500},
+  {pedido:"P-1005", cliente:"Sin precio", cantidad:2, precio:null},
+  {pedido:"P-1006", cliente:"Comercializadora El Sol", cantidad:2, precio:1234.50},
+];
+const tbody = document.querySelector("#entrada tbody");
+const kpis = document.getElementById("kpis");
+const log = document.getElementById("log");
+const btnEjecutar = document.getElementById("btnEjecutar");
+const btnRepetir = document.getElementById("btnRepetir");
+let corridas = 0;
+
+function filaHTML(f, estado, cls) {
+  const precio = f.precio === null ? "—" : "$" + f.precio.toLocaleString("es-CO", {minimumFractionDigits: 2});
+  return `<tr><td>${f.pedido}</td><td>${f.cliente}</td><td>${f.cantidad}</td><td>${precio}</td>
+          <td class="${cls}">${estado}</td></tr>`;
+}
+function pintar(estados, clases) {
+  tbody.innerHTML = FILAS.map((f, i) => filaHTML(f, estados[i], clases[i])).join("");
+}
+function inicial() { pintar(FILAS.map(() => "pendiente"), FILAS.map(() => "estado-pend")); }
+function kpi(label, valor) { return `<div class="kpi">${label}<b>${valor}</b></div>`; }
+function fmt(n) { return "$" + n.toLocaleString("es-CO", {minimumFractionDigits: 2}); }
+
+function validar(f) {
+  if (f.cantidad === "abc" || !Number.isInteger(Number(f.cantidad)) || Number(f.cantidad) <= 0)
+    return "error: cantidad no es entera";
+  if (f.precio === null) return "error: falta precio";
+  return null;
+}
+
+async function ejecutar() {
+  btnEjecutar.disabled = true; btnRepetir.disabled = true;
+  const estados = FILAS.map(() => "…"); const clases = FILAS.map(() => "estado-pend");
+  pintar(estados, clases);
+  const salida = [];
+  let ok = 0, errores = 0, total = 0;
+  kpis.innerHTML = "";
+  log.hidden = true;
+
+  if (corridas === 0) {
+    for (let i = 0; i < FILAS.length; i++) {
+      await new Promise(r => setTimeout(r, 260));
+      const f = FILAS[i];
+      const err = validar(f);
+      if (err) { estados[i] = err; clases[i] = "estado-error"; errores++; salida.push(`[ERROR] ${f.pedido} → ${err}`); }
+      else { const t = f.cantidad * f.precio; total += t; estados[i] = "ok · " + fmt(t); clases[i] = "estado-ok"; ok++; salida.push(`[OK]    ${f.pedido} → ${fmt(t)}`); }
+      pintar(estados, clases);
+    }
+    salida.push("", `resumen: filas=${FILAS.length} ok=${ok} errores=${errores} omitidas=0 total=${fmt(total)}`);
+  } else {
+    await new Promise(r => setTimeout(r, 300));
+    estados.forEach((_, i) => { estados[i] = "omitida (ya estaba)"; clases[i] = "estado-pend"; });
+    ok = 0; errores = 0; total = 0;
+    pintar(estados, clases);
+    salida.push("Nada que procesar: las 6 filas ya estaban en el registro.", "resumen: filas=6 ok=0 errores=0 omitidas=6 total=$0.00");
+  }
+  kpis.innerHTML = kpi("Filas", FILAS.length) + kpi("Procesadas", ok) + kpi("Errores", errores) +
+                    kpi("Omitidas", corridas === 0 ? 0 : FILAS.length) + kpi("Total", fmt(total));
+  log.textContent = salida.join("\n"); log.hidden = false;
+  corridas++;
+  btnEjecutar.disabled = corridas > 0;   // después de una corrida, no hay más trabajo nuevo
+  btnRepetir.disabled = corridas === 0;
+}
+
+btnEjecutar.addEventListener("click", ejecutar);
+btnRepetir.addEventListener("click", ejecutar);
+inicial();
+</script>
+</body>
+</html>

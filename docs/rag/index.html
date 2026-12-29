@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — Asistente con RAG: responde con fuentes o dice «no encontré»</title>
+<style>
+  :root{--fg:#1b1f24;--muted:#5b6470;--line:#e3e6ea;--bg:#f6f7f9;--card:#fff;--accent:#2f6feb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:24px}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  p.muted{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  .fila{display:flex;gap:8px;flex-wrap:wrap}
+  input[type=text]{flex:1;min-width:220px;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+  button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer}
+  button.sec{background:#fff;color:var(--accent);border-color:var(--line);font-size:13px;padding:6px 10px;margin:6px 6px 0 0}
+  .pasaje{border-left:3px solid var(--accent);padding:8px 12px;margin:10px 0;background:#f8fafc;font-size:14px}
+  .pasaje small{color:var(--muted);display:block;margin-bottom:4px}
+  .score{height:6px;background:#e5edff;border-radius:3px;margin-top:6px}
+  .score i{display:block;height:6px;background:var(--accent);border-radius:3px}
+  .no{background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:8px;padding:10px 12px;font-size:14px}
+  .resp{font-size:15px;margin:12px 0 0}
+  footer{color:var(--muted);font-size:12px;margin-top:18px}
+  a{color:var(--accent)}
+  code{background:#eef1f5;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Asistente RAG: responde con fuentes o dice «no encontré»</h1>
+  <p class="muted">Búsqueda sobre una base de conocimiento chica (horarios, envíos, devoluciones, pagos, precios). Lo importante: <b>cita los pasajes</b> y <b>no inventa</b> cuando no está en la documentación.</p>
+
+  <div class="card">
+    <div class="fila">
+      <input id="pregunta" type="text" placeholder="Escribe una pregunta…" autocomplete="off">
+      <button id="btnPreguntar">Preguntar</button>
+    </div>
+    <div>
+      <button class="sec preg" data-q="¿Cuál es el horario de atención?">horario</button>
+      <button class="sec preg" data-q="¿Cuánto tarda un envío a otra ciudad?">envíos</button>
+      <button class="sec preg" data-q="¿Puedo devolver un producto?">devoluciones</button>
+      <button class="sec preg" data-q="¿Aceptan efectivo?">pagos</button>
+      <button class="sec preg" data-q="¿Cuál es el descuento por volumen?">descuentos</button>
+      <button class="sec preg" data-q="¿Tienen oficina en Bogotá?">pregunta sin respuesta →</button>
+    </div>
+    <div id="salida" aria-live="polite" style="margin-top:12px"></div>
+  </div>
+
+  <footer>
+    Demo con el motor <code>rag-minimo</code> (Python; búsqueda TF-IDF; en producción: pgvector + LLM).
+    Eval: hit@3 = 1.0 y abstención = 1.0 en 12 pruebas. · <a href="../">todas las demos</a>
+  </footer>
+</div>
+
+<script>
+const CORPUS = [
+  {t: "Horario de atención", x: "Atendemos de lunes a viernes de 8:00 a.m. a 6:00 p.m. y los sábados de 9:00 a.m. a 1:00 p.m. Los domingos y festivos no hay atención al público."},
+  {t: "Envíos y entregas", x: "Hacemos envíos a todo el país. En Medellín la entrega es en 24 horas; al resto de ciudades llega en 2 a 4 días hábiles. El envío es gratis para compras superiores a 150.000 pesos."},
+  {t: "Devoluciones y garantía", x: "Puedes devolver un producto dentro de los 30 días siguientes a la compra si está sin usar y en su empaque original. La garantía por defectos de fábrica cubre 12 meses. Para devoluciones escribe a soporte@ejemplo.co con el número de pedido."},
+  {t: "Formas de pago", x: "Aceptamos tarjetas débito y crédito, transferencia bancaria y pago contra entrega en Medellín. No manejamos efectivo en la tienda."},
+  {t: "Precios y descuentos", x: "Los precios publicados incluyen IVA. Hay un descuento del 10% para clientes que compren más de 5 unidades del mismo producto. Los pedidos mayoristas se cotizan aparte con el área comercial."}
+];
+const VACIAS = new Set("a al algo algunas alguno algunos ante antes como con contra cual cuales cuando de del desde donde dos el ella ellas ellos en entre era erais eran eras eres es esa esas ese eso esos esta estaba estaban estado estas estamos estan estar estas este esto estos ha habia habian han has hasta hay la las le les lo los mas me mi mis mucho muchos muy nada ni no nos nosotros nuestra nuestras nuestro nuestros o os otra otras otro otros para pero poco por porque que quien quienes se sea ser si sin sobre solo somos son soy su sus tal tambien tanto te tiene tienen todo todos tu tus un una uno unos y ya".split(" "));
+
+function tokens(texto) {
+  return texto.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .split(/[^a-z0-9]+/).filter(t => t.length > 2 && !VACIAS.has(t));
+}
+const docs = CORPUS.map(c => { const tf = {}; tokens(c.t + " " + c.x).forEach(t => tf[t] = (tf[t] || 0) + 1); return {c, tf}; });
+const df = {}; docs.forEach(d => Object.keys(d.tf).forEach(t => df[t] = (df[t] || 0) + 1));
+const idf = t => Math.log((1 + docs.length) / (1 + (df[t] || 0))) + 1;
+
+function buscar(pregunta) {
+  const q = tokens(pregunta);
+  if (!q.length) return [];
+  const total = docs.map((d, i) => {
+    let s = 0;
+    q.forEach(t => { if (d.tf[t]) s += d.tf[t] * idf(t) * idf(t); });
+    return {i, s};
+  }).filter(r => r.s > 0).sort((a, b) => b.s - a.s).slice(0, 2);
+  if (!total.length) return [];
+  const max = total[0].s;
+  return total.map(r => ({...docs[r.i].c, score: r.s / max}));
+}
+
+function pintar(pregunta) {
+  const salida = document.getElementById("salida");
+  const hallazgos = buscar(pregunta);
+  if (!hallazgos.length) {
+    salida.innerHTML = `<p class="no"><b>No encontré eso en la documentación.</b><br>No hay ningún pasaje parecido; un asistente honesto lo dice y ofrece pasar con una persona. No inventa.</p>`;
+    return;
+  }
+  const pasajes = hallazgos.map((p, n) =>
+    `<div class="pasaje"><small>[${n + 1}] ${p.t} · ${(p.score * 100).toFixed(0)}% de relevancia</small>${p.x}
+     <div class="score"><i style="width:${(p.score * 100).toFixed(0)}%"></i></div></div>`).join("");
+  salida.innerHTML = `<div class="resp"><b>Respuesta</b> (con citas): según los pasajes ${hallazgos.map((_, n) => `[${n + 1}]`).join(", ")} — <i>en producción estas citas se pasan al modelo para que redacte solo con ellas.</i></div>${pasajes}`;
+}
+
+document.getElementById("btnPreguntar").addEventListener("click", () => {
+  const v = document.getElementById("pregunta").value.trim();
+  if (v) pintar(v);
+});
+document.getElementById("pregunta").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("btnPreguntar").click(); });
+document.querySelectorAll(".preg").forEach(b => b.addEventListener("click", () => {
+  document.getElementById("pregunta").value = b.dataset.q; pintar(b.dataset.q);
+}));
+</script>
+</body>
+</html>

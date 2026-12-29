@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Dashboard de ventas</title>
+<style>
+:root{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+body{margin:0;padding:24px;background:#f6f7f9;color:#1b1f24}
+h1{font-size:20px;margin:0 0 4px}
+.sutil{color:#5b6470;font-size:13px}
+.kpis{display:flex;gap:16px;flex-wrap:wrap;margin:20px 0}
+.kpi{background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:14px 18px;min-width:170px}
+.kpi b{display:block;font-size:24px;margin-top:4px}
+.tarjeta{background:#fff;border:1px solid #e3e6ea;border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.fila{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+.etiqueta{width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra{height:12px;background:#2f6feb;border-radius:3px;min-width:2px}
+.valor{margin-left:auto;font-variant-numeric:tabular-nums;color:#1b1f24}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eef0f3}
+th{color:#5b6470;font-weight:600}
+footer{color:#5b6470;font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<div style="max-width:960px;margin:0 auto;padding:18px 24px 0">
+  <p style="font-family:system-ui,sans-serif;color:#5b6470;font-size:13px;margin:0 0 10px">
+    <strong>Demo</strong> — panel generado por la plantilla <code>dashboard-minimo</code> (Python, sin dependencias):
+    mismo HTML que produce el script del cliente, datos de ejemplo. · <a href="../">todas las demos</a>
+  </p></div>
+<h1>Dashboard de ventas</h1>
+<p class="sutil">Generado: 2026-12-07 23:59 UTC · Definición: Total ventas = suma de la columna «total» de todos los registros.</p>
+<div class='kpis'><div class='kpi'>Total ventas<b>$11,181.75</b></div><div class='kpi'>Documentos<b>14</b></div><div class='kpi'>Ticket promedio<b>$798.70</b></div></div><div class='tarjeta'><h2 style='font-size:15px;margin:0 0 10px'>Ventas por vendedor</h2><div class='fila'><span class='etiqueta'>Ana</span><span class='barra' style='width:100.0%'></span><span class='valor'>$4,985.75</span></div>
+<div class='fila'><span class='etiqueta'>Luis</span><span class='barra' style='width:81.2%'></span><span class='valor'>$4,050.00</span></div>
+<div class='fila'><span class='etiqueta'>Marta</span><span class='barra' style='width:43.0%'></span><span class='valor'>$2,146.00</span></div></div><div class='tarjeta'><h2 style='font-size:15px;margin:0 0 10px'>Últimos registros</h2><table><thead><tr><th>Fecha</th><th>Vendedor</th><th>Total</th></tr></thead><tbody><tr><td>2026-12-01</td><td>Ana</td><td>1200.00</td></tr><tr><td>2026-12-01</td><td>Luis</td><td>800.00</td></tr><tr><td>2026-12-02</td><td>Ana</td><td>950.50</td></tr><tr><td>2026-12-02</td><td>Marta</td><td>430.00</td></tr><tr><td>2026-12-03</td><td>Luis</td><td>120.00</td></tr><tr><td>2026-12-03</td><td>Marta</td><td>610.25</td></tr><tr><td>2026-12-04</td><td>Ana</td><td>1310.00</td></tr><tr><td>2026-12-04</td><td>Luis</td><td>990.00</td></tr><tr><td>2026-12-05</td><td>Marta</td><td>725.75</td></tr><tr><td>2026-12-05</td><td>Ana</td><td>405.00</td></tr><tr><td>2026-12-06</td><td>Luis</td><td>1500.00</td></tr><tr><td>2026-12-06</td><td>Marta</td><td>380.00</td></tr><tr><td>2026-12-07</td><td>Ana</td><td>1120.25</td></tr><tr><td>2026-12-07</td><td>Luis</td><td>640.00</td></tr></tbody></table></div>
+<footer>Demo de la casa · HTML autocontenido, sin scripts ni recursos externos · KPIs calculados con Decimal.</footer>
+</body>
+</html>

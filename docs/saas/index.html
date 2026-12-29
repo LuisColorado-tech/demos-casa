@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo — SaaS multi-inquilino con cuota de IA</title>
+<style>
+  :root{--fg:#1b1f24;--muted:#5b6470;--line:#e3e6ea;--bg:#f6f7f9;--card:#fff;--accent:#2f6feb;--ok:#1a7f37;--bad:#b42318}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:24px}
+  .wrap{max-width:820px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:15px;margin:0 0 10px}
+  p.muted{color:var(--muted);font-size:14px;margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+  input{width:100%;font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:8px}
+  button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;cursor:pointer;margin-top:10px}
+  button.sec{background:#fff;color:var(--accent);border-color:var(--line)}
+  .barra{height:12px;background:#e5edff;border-radius:6px;overflow:hidden;margin:8px 0}
+  .barra i{display:block;height:12px;background:var(--accent);width:100%;transition:width .3s}
+  .fila{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .pill{font-size:12px;border-radius:20px;border:1px solid var(--line);padding:2px 10px;color:var(--muted)}
+  .alerta{background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:8px;padding:10px 12px;font-size:14px;margin-top:10px}
+  .ok{color:var(--ok);font-weight:600}
+  ul#auditoria{font-size:13px;color:var(--muted);padding-left:18px;margin:8px 0 0}
+  footer{color:var(--muted);font-size:12px;margin-top:18px}
+  a{color:var(--accent)}
+  code{background:#eef1f5;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SaaS con IA — cuenta, plan y cuota que se cumple en el servidor</h1>
+  <p class="muted">Demo de la lógica de <code>saas-minimo</code>: registro, sesión y cuota de IA por inquilino (aquí 5 preguntas para que se vea rápido). Lo de verdad: la cuota la valida el servidor y al agotarse responde <b>429</b>.</p>
+
+  <div class="card" id="cajaRegistro">
+    <h2>1 · Crear cuenta (demo)</h2>
+    <label for="negocio">Nombre del negocio</label>
+    <input id="negocio" value="Mi Negocio" autocomplete="off">
+    <label for="email">Email</label>
+    <input id="email" value="ana@ejemplo.co" autocomplete="off">
+    <label for="password">Contraseña (mín. 8)</label>
+    <input id="password" type="password" value="clave-segura" autocomplete="off">
+    <button id="btnRegistro">Registrarme</button>
+    <p class="muted" style="margin-top:10px">En la plantilla real: PBKDF2 120.000 iteraciones + salt; el token de sesión se guarda solo como hash.</p>
+  </div>
+
+  <div class="card" id="cajaPanel" hidden>
+    <div class="fila">
+      <div><h2 style="margin:0" id="nombreTenant"></h2><span class="pill" id="pillPlan">plan free</span></div>
+      <button class="sec" id="btnSalir">Cerrar sesión</button>
+    </div>
+    <div style="margin-top:12px"><b id="usoTexto"></b></div>
+    <div class="barra"><i id="usoBarra"></i></div>
+    <button id="btnIA">Preguntar a la IA (−1 de cuota)</button>
+    <div id="respuesta" aria-live="polite"></div>
+    <h2 style="margin-top:16px">Auditoría</h2>
+    <ul id="auditoria"></ul>
+  </div>
+
+  <footer>
+    Plantilla <code>saas-minimo</code>: Python stdlib; 14 pruebas (incluye aislamiento entre inquilinos, sesión vencida, 429 al agotar cuota).
+    En producción: FastAPI + PostgreSQL + Stripe/Wompi. · <a href="../">todas las demos</a>
+  </footer>
+</div>
+
+<script>
+const CUOTA = 5;
+let estado = {nombre: "", usada: 0, sesion: false, audit: []};
+
+function aud(texto) { estado.audit.unshift(texto); }
+function pintar() {
+  document.getElementById("cajaRegistro").hidden = estado.sesion;
+  document.getElementById("cajaPanel").hidden = !estado.sesion;
+  if (!estado.sesion) return;
+  document.getElementById("nombreTenant").textContent = estado.nombre;
+  const queda = CUOTA - estado.usada;
+  document.getElementById("usoTexto").textContent = `Cuota de IA: ${estado.usada} de ${CUOTA} usada` + (queda === 0 ? " — agotada" : "");
+  document.getElementById("usoBarra").style.width = Math.round(estado.usada / CUOTA * 100) + "%";
+  document.getElementById("btnIA").disabled = estado.usada >= CUOTA;
+  document.getElementById("auditoria").innerHTML = estado.audit.map(a => `<li>${a}</li>`).join("");
+}
+
+document.getElementById("btnRegistro").addEventListener("click", () => {
+  const nombre = document.getElementById("negocio").value.trim() || "Mi Negocio";
+  estado = {nombre, usada: 0, sesion: true, audit: []};
+  aud("registro · inquilino creado · plan free · cuota 5");
+  document.getElementById("respuesta").innerHTML = "";
+  pintar();
+});
+
+document.getElementById("btnIA").addEventListener("click", () => {
+  const caja = document.getElementById("respuesta");
+  if (estado.usada >= CUOTA) {
+    caja.innerHTML = `<div class="alerta"><b>429 — cuota de IA agotada.</b> El servidor no deja pasar más preguntas en el plan free; hay que hacer upgrade.</div>`;
+    return;
+  }
+  estado.usada++;
+  aud(`uso_ia · pregunta #${estado.usada} · cuota ${estado.usada}/${CUOTA}`);
+  caja.innerHTML = `<p class="resp">Respuesta de ejemplo: <i>«Atendemos de lunes a viernes de 8 a 6…»</i> <span class="ok">(1 uso descontado)</span></p>`;
+  if (estado.usada >= CUOTA) {
+    caja.innerHTML += `<div class="alerta"><b>Cuota agotada.</b> La próxima llamada responderá 429.</div>`;
+  }
+  pintar();
+});
+
+document.getElementById("btnSalir").addEventListener("click", () => {
+  estado.sesion = false; pintar();
+});
+pintar();
+</script>
+</body>
+</html>
